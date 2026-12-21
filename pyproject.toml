@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "raidcalc"
+version = "0.1.0"
+description = "Estimate RAW and usable capacity of a RAID array (RAID 0/1/5/6/10). Ein kleines Tool für die Kommandozeile."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [
+    { name = "kicom", email = "mail@kiefer-computer.de" },
+]
+keywords = ["raid", "raid5", "raid6", "raid10", "storage", "capacity", "calculator", "cli"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Environment :: Console",
+    "Topic :: Utilities",
+]
+
+[project.scripts]
+raidcalc = "raidcalc:main"
+
+[project.urls]
+Homepage = "https://github.com/952560/raidcalc"
+Repository = "https://github.com/952560/raidcalc"
+
+[tool.setuptools]
+py-modules = ["raidcalc"]
+
+[tool.pytest.ini_options]
+testpaths = ["."]
+addopts = "-q"
