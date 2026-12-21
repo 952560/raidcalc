@@ -35,7 +35,7 @@ python3 raidcalc.py 2.4TB 6 --raid 5
 ```bash
 cd raidcalc
 pip install .
-raidcalc 8TB 12 --raid 6 --spares 2
+raidcalc 8TB 12 --raid 6 --spares 2 --fail 1
 ```
 
 **Direkt von GitHub (Python ≥ 3.11):**
