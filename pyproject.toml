@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "raidcalc"
-version = "0.1.0"
+version = "0.2.0"
 description = "Estimate RAW and usable capacity of a RAID array (RAID 0/1/5/6/10). Ein kleines Tool für die Kommandozeile."
 readme = "README.md"
 requires-python = ">=3.9"
