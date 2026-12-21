@@ -4,7 +4,7 @@ import math
 import pytest
 
 import raidcalc
-from raidcalc import parse_size, humanize, calculate, main
+from raidcalc import parse_size, humanize, calculate, degraded, main
 
 
 # ---------------------------------------------------------------- parse_size
@@ -110,6 +110,56 @@ def test_nonpositive_inputs():
         calculate(10**12, 0, "raid5")
 
 
+# ------------------------------------------------------------------ degraded
+def test_degraded_raid5_survives_one():
+    r = calculate(1_000_000_000_000, 6, "raid5")
+    d = degraded(r, 1)
+    assert d["survives"] is True
+    assert d["usable_bytes"] == (6 - 1 - 1) * 1_000_000_000_000  # 4 drives of data
+
+
+def test_degraded_raid5_dies_at_two():
+    r = calculate(1_000_000_000_000, 6, "raid5")
+    d = degraded(r, 2)
+    assert d["survives"] is False
+    assert d["usable_bytes"] == 0
+
+
+def test_degraded_raid6_full_redundancy_capacity_zero():
+    r = calculate(1_000_000_000_000, 4, "raid6")
+    d = degraded(r, 2)
+    assert d["survives"] is True          # 2 failures tolerated
+    assert d["usable_bytes"] == 0         # all data drives gone, data still recoverable
+
+
+def test_degraded_raid10_one_failure_keeps_capacity():
+    r = calculate(1_000_000_000_000, 4, "raid10")
+    d = degraded(r, 1)
+    assert d["survives"] is True
+    assert d["usable_bytes"] == 2 * 1_000_000_000_000  # capacity unchanged, redundancy down
+
+
+def test_degraded_raid10_two_concentrated_failures():
+    r = calculate(1_000_000_000_000, 4, "raid10")
+    d = degraded(r, 2)                     # worst case: both failures hit one pair
+    assert d["usable_bytes"] == 1 * 1_000_000_000_000
+
+
+def test_degraded_raid0_single_failure_dead():
+    r = calculate(1_000_000_000_000, 4, "raid0")
+    d = degraded(r, 1)
+    assert d["survives"] is False
+    assert d["usable_bytes"] == 0
+
+
+def test_degraded_invalid_inputs():
+    r = calculate(1_000_000_000_000, 4, "raid5")
+    with pytest.raises(ValueError):
+        degraded(r, -1)
+    with pytest.raises(ValueError):
+        degraded(r, 99)                    # more failures than disks
+
+
 # ----------------------------------------------------------------------- CLI
 def test_cli_human_output(capsys):
     rc = main(["2.4TB", "x6", "--raid", "5"])
@@ -138,3 +188,22 @@ def test_cli_bad_raid_returns_error(capsys):
     rc = main(["1TB", "x2", "--raid", "999"])
     assert rc == 1
     assert "error:" in capsys.readouterr().err
+
+
+def test_cli_fail_flag(capsys):
+    rc = main(["2.4TB", "x6", "--raid", "5", "--fail", "1"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "Failure test" in out
+    assert "survives 1 failed" in out
+    assert "degraded usable" in out
+
+
+def test_cli_fail_json(capsys):
+    rc = main(["8TB", "x12", "--raid", "6", "--fail", "2", "--json"])
+    import json
+    data = json.loads(capsys.readouterr().out)
+    assert rc == 0
+    assert data["failure"]["survives"] is True
+    # 12 disks of 8TB, RAID6, 2 failed: usable = (12 - 2 - 2) * 8TB = 8 * 8TB = 64TB
+    assert data["failure"]["usable_bytes"] == (12 - 2 - 2) * 8 * 10**12

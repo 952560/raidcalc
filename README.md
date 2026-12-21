@@ -56,13 +56,15 @@ raidcalc <Größe> <Anzahl> [--raid LEVEL] [--spares N] [--json]
 | `Anzahl`   | Anzahl der Platten — eine Zahl (`6`) oder `x6` / `6x`            |
 | `--raid`   | RAID-Level `0`, `1`, `5`, `6`, `10` (Standard: `5`)              |
 | `--spares` | Anzahl Hot-Spares (reserviert, nicht in der Netto-Kapazität)     |
+| `--fail N` | Simuliere N ausgefallene Platten: hält das Array, bei welcher Ausbaufähigkeit? |
 | `--json`   | Ausgabe als JSON (z. B. für Skripte)                             |
 
 ### Beispiele
 ```bash
-raidcalc 12TB 6  --raid 5          # 12-TB-Platten, 6-fach, RAID 5
-raidcalc 2.4TB x4 --raid 6 --spares 1
-raidcalc 8TB 12 --raid 10 --json | pygmentize
+raidcalc 12TB 6   --raid 5                       # 12-TB-Platten, 6-fach, RAID 5
+raidcalc 2.4TB x4 --raid 6 --spares 1            # 1 Hot-Spare
+raidcalc 8TB 12   --raid 6 --fail 2              # hält das Array 2 Ausfälle?
+raidcalc 4TB 4    --raid 10 --json               # Ausgabe als JSON
 ```
 
 ## RAID-Formeln (identische Platten)

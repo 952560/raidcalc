@@ -159,6 +159,55 @@ def calculate(disk_bytes: int, disks: int, raid: str) -> Result:
     )
 
 
+def _level_of(result: Result) -> str:
+    """Bare RAID level from a Result (e.g. 'RAID 10' -> '10', 'RAID 5' -> '5')."""
+    r = result.raid.strip()
+    if r.lower().startswith("raid"):
+        return r[4:].strip()
+    return r
+
+
+def degraded(result: Result, fail_n: int) -> dict:
+    """Model the array with ``fail_n`` disks failed (worst-case packing, no spares).
+
+    ``survives`` is always correct (from the precomputed ``redundancy``).
+    ``usable_bytes`` is the capacity still served while degraded; it can be 0
+    even in a surviving array (e.g. RAID 6 at full redundancy), meaning the
+    data is still recoverable and rebuild restores it.
+    """
+    if fail_n < 0:
+        raise ValueError("number of failed disks must be >= 0")
+    if fail_n > result.disks:
+        raise ValueError(f"cannot fail more disks than there are ({fail_n} > {result.disks})")
+
+    n, s = result.disks, result.disk_bytes
+    level = _level_of(result)
+    f = fail_n
+
+    if level == "0":
+        usable = 0 if f >= 1 else n * s
+    elif level == "1":
+        usable = s if (n - f) >= 1 else 0
+    elif level == "5":
+        usable = 0 if f >= 2 else (n - 1 - f) * s
+    elif level == "6":
+        usable = 0 if f >= 3 else (n - 2 - f) * s
+    elif level == "10":
+        pairs = n // 2
+        dead = f // 2                      # worst case: failures concentrated in pairs
+        usable = 0 if dead >= pairs else (pairs - dead) * s
+    else:
+        raise ValueError(f"unsupported RAID level for failure model: {level!r}")
+
+    return {
+        "failed_disks": fail_n,
+        "survives": fail_n <= result.redundancy,
+        "usable_bytes": max(0, usable),
+        "usable_bytes_human": humanize(max(0, usable)),
+        "lost_bytes": fail_n * s,
+    }
+
+
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
@@ -175,6 +224,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--raid", "-r", default="5", help="RAID level: 0, 1, 5, 6, 10 (default: 5)")
     p.add_argument("--spares", type=int, default=0,
                    help="number of hot spares (reserved, NOT counted in usable capacity)")
+    p.add_argument("--fail", type=int, default=0, metavar="N",
+                   help="model N failed disks: does the array survive, and at what (degraded) capacity?")
     p.add_argument("--json", action="store_true", help="emit JSON instead of a text report")
     # Allow "2.4TB x6" style: size first. But also support "6x2.4TB"? No—keep size-first, count via arg or --disks.
     p.add_argument("--disks", type=int, default=None,
@@ -222,6 +273,7 @@ def main(argv=None) -> int:
     try:
         disk_bytes = parse_size(args.size)
         result = calculate(disk_bytes, count, args.raid)
+        failure = degraded(result, args.fail) if args.fail > 0 else None
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -236,6 +288,8 @@ def main(argv=None) -> int:
         payload["spare_bytes"] = args.spares * disk_bytes
         payload["usable_bytes_human"] = humanize(result.usable_bytes)
         payload["raw_bytes_human"] = humanize(result.raw_bytes)
+        if failure is not None:
+            payload["failure"] = failure
         print(json.dumps(payload, indent=2, sort_keys=True))
         return 0
 
@@ -250,6 +304,14 @@ def main(argv=None) -> int:
         print("Redundancy     : none — a single disk failure loses the whole array!")
     if args.spares:
         print(f"Hot spares     : {args.spares} (reserved, excluded from usable capacity)")
+    if failure is not None:
+        print("-" * 50)
+        if failure["survives"]:
+            tag = f"survives {failure['failed_disks']} failed disk(s) — data still recoverable"
+        else:
+            tag = f"does NOT survive {failure['failed_disks']} failed disk(s) — DATA LOSS"
+        print(f"Failure test : {tag}")
+        print(f"             degraded usable: {failure['usable_bytes_human']}   (loses {humanize(failure['lost_bytes'])} vs. full)")
     return 0
 
 
