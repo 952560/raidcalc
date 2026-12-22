@@ -77,10 +77,15 @@ raidcalc 4TB 4    --raid 10 --json               # Ausgabe als JSON
 | RAID 6 | `(n – 2) × Größe`    | 2                      | 4       |
 | RAID 10| `(n / 2) × Größe`    | `n / 2` (1 pro Spiegelpaar) | 4 (gerade) |
 
-> **Hinweis:** Die Werte sind idealisierte Schätzungen *ohne* Dateisystem-/RAID-Metadaten,
-> ohne Wear-Leveling/Overhead von SSDs und ohne Hot-Spare-Platten (jene sind nur optional
-> ausgewiesen). Für reale, garantierte Größen immer die Werte deines RAID-Controllers / ZFS
-> heranziehen.
+> ⚠️ **Achtung: Die Netto-Kapazität ist eine idealisierte Schätzung.** Dateisystem- und
+> RAID-Metadaten sowie SSD-Overhead (z. B. für Wear-Leveling) sind nicht eingerechnet.
+> Für die Planung sind die tatsächlichen Werte deines RAID-Controllers oder von ZFS maßgeblich.
+>
+> In den Formeln ist `n` die Anzahl der **aktiven** Platten. Hot-Spares werden
+> mit `--spares` separat angegeben, nicht von `n` abgezogen. Beispiel: Bei sechs
+> Platten mit je 2,4 TB, davon eine Hot-Spare, ergibt
+> `raidcalc 2.4TB 5 --raid 5 --spares 1` eine geschätzte Netto-Kapazität von
+> 9,6 TB (8,73 TiB) vor den genannten Abzügen.
 
 ## Entwicklung
 
